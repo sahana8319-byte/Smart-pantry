@@ -1,0 +1,503 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Private user account record storing profile metadata and email (PII isolated to owner).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "name", "email", "createdAt", "updatedAt"]
+    },
+    "PantryItem": {
+      "title": "PantryItem",
+      "description": "Individual grocery item stored in a user's personal pantry.",
+      "type": "object",
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "productImage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Fruits",
+            "Vegetables",
+            "Dairy",
+            "Snacks",
+            "Beverages",
+            "Grains and cereals",
+            "Frozen foods",
+            "Meat and poultry",
+            "Other groceries"
+          ]
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "purchaseDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "expiryDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "expiryType": {
+          "type": "string",
+          "enum": ["manufacturer", "estimated", "none"]
+        },
+        "storageLocation": {
+          "type": "string",
+          "enum": ["Refrigerator", "Freezer", "Kitchen shelf", "Pantry", "Other"]
+        },
+        "price": {
+          "type": "number"
+        },
+        "unitPrice": {
+          "type": "number"
+        },
+        "discount": {
+          "type": "number"
+        },
+        "freshnessStatus": {
+          "type": "string",
+          "enum": ["Fresh", "Use Soon", "Needs Attention", "Past Estimated Date"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "consumed", "expired"]
+        },
+        "receiptId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "itemId",
+        "userId",
+        "productName",
+        "category",
+        "quantity",
+        "unit",
+        "purchaseDate",
+        "expiryDate",
+        "expiryType",
+        "storageLocation",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Receipt": {
+      "title": "Receipt",
+      "description": "Imported grocery bill record used for duplicate receipt prevention and history.",
+      "type": "object",
+      "properties": {
+        "receiptId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "storeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "billNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "purchaseDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "discountTotal": {
+          "type": "number"
+        },
+        "products": {
+          "type": "array"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "importStatus": {
+          "type": "string",
+          "enum": ["imported", "pending"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "receiptId",
+        "userId",
+        "storeName",
+        "billNumber",
+        "purchaseDate",
+        "products",
+        "totalAmount",
+        "importStatus",
+        "createdAt"
+      ]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Expiry reminder alert belonging to a specific user and pantry item.",
+      "type": "object",
+      "properties": {
+        "notificationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280
+        },
+        "scheduledDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "notificationType": {
+          "type": "string",
+          "enum": ["7_days", "3_days", "1_day", "expiry_day", "expired", "missing_expiry"]
+        },
+        "isRead": {
+          "type": "boolean"
+        },
+        "alarmTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "snoozedUntil": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "notificationId",
+        "userId",
+        "itemId",
+        "productName",
+        "message",
+        "scheduledDate",
+        "notificationType",
+        "isRead",
+        "createdAt"
+      ]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "User-scoped reminder intervals, default storage location, and currency preference.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reminderPreferences": {
+          "type": "object"
+        },
+        "notificationEnabled": {
+          "type": "boolean"
+        },
+        "defaultStorageLocation": {
+          "type": "string",
+          "enum": ["Refrigerator", "Freezer", "Kitchen shelf", "Pantry", "Other"]
+        },
+        "currencySymbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4
+        },
+        "alarmTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "alarmSoundEnabled": {
+          "type": "boolean"
+        },
+        "remindMissingExpiry": {
+          "type": "boolean"
+        },
+        "timezoneOffsetMinutes": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "reminderPreferences",
+        "notificationEnabled",
+        "defaultStorageLocation",
+        "currencySymbol",
+        "updatedAt"
+      ]
+    },
+    "UserFcmToken": {
+      "title": "UserFcmToken",
+      "description": "Registered Firebase Cloud Messaging browser push tokens owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tokens": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "tokens", "updatedAt"]
+    },
+    "ReminderSchedule": {
+      "title": "ReminderSchedule",
+      "description": "Automated per-product expiry reminder schedule and delivery status stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "scheduleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "expiryDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "milestoneType": {
+          "type": "string",
+          "enum": ["7_days", "3_days", "1_day", "expiry_day", "expired", "missing_expiry"]
+        },
+        "scheduledDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "alarmTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["scheduled", "delivered", "snoozed", "dismissed", "cancelled"]
+        },
+        "deliveryStatus": {
+          "type": "string",
+          "enum": ["pending", "in_app_delivered", "push_sent", "push_failed", "cancelled"]
+        },
+        "notificationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "snoozedUntil": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "deliveredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "cancelledAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "scheduleId",
+        "userId",
+        "itemId",
+        "productName",
+        "expiryDate",
+        "milestoneType",
+        "scheduledDate",
+        "alarmTime",
+        "status",
+        "deliveryStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Owner-isolated user profile documents."
+    },
+    "/pantry_items/{itemId}": {
+      "schema": { "$ref": "#/entities/PantryItem" },
+      "description": "User grocery pantry items with purchase and expiry tracking."
+    },
+    "/receipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/Receipt" },
+      "description": "Imported grocery receipt history per user."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User expiry notifications and read state."
+    },
+    "/user_settings/{userId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User reminder preferences and default pantry storage settings."
+    },
+    "/user_fcm_tokens/{userId}": {
+      "schema": { "$ref": "#/entities/UserFcmToken" },
+      "description": "Owner-only FCM device tokens for background expiry reminders."
+    },
+    "/reminder_schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/ReminderSchedule" },
+      "description": "Automated per-product expiry reminder schedules and delivery logs."
+    }
+  }
+}

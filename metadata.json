@@ -1,0 +1,6 @@
+{
+  "name": "Smart Pantry – AI Grocery Expiry Tracker",
+  "description": "Manage grocery purchases, scan receipt QR codes, extract bill details with Gemini AI, monitor expiry dates, and reduce household food waste.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

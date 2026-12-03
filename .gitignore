@@ -1,0 +1,11 @@
+node_modules/
+build/
+dist/
+coverage/
+functions/lib/
+.firebase/
+.aistudio/
+.DS_Store
+*.log
+.env*
+!.env.example

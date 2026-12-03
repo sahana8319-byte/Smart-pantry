@@ -1,0 +1,519 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared Hardened Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidAlarmTime(val) {
+      return val is string && val.size() == 5 && val.matches('^\\d{2}:\\d{2}$');
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'Fruits',
+        'Vegetables',
+        'Dairy',
+        'Snacks',
+        'Beverages',
+        'Grains and cereals',
+        'Frozen foods',
+        'Meat and poultry',
+        'Other groceries'
+      ];
+    }
+
+    function isValidStorageLocation(loc) {
+      return loc in ['Refrigerator', 'Freezer', 'Kitchen shelf', 'Pantry', 'Other'];
+    }
+
+    function isValidExpiryType(t) {
+      return t in ['manufacturer', 'estimated', 'none'];
+    }
+
+    function isValidProductStatus(s) {
+      return s in ['active', 'consumed', 'expired'];
+    }
+
+    function isValidFreshnessStatus(s) {
+      return s in ['Fresh', 'Use Soon', 'Needs Attention', 'Past Estimated Date'];
+    }
+
+    function isValidNotificationType(t) {
+      return t in ['7_days', '3_days', '1_day', 'expiry_day', 'expired', 'missing_expiry'];
+    }
+
+    function isValidScheduleStatus(s) {
+      return s in ['scheduled', 'delivered', 'snoozed', 'dismissed', 'cancelled'];
+    }
+
+    function isValidDeliveryStatus(s) {
+      return s in ['pending', 'in_app_delivered', 'push_sent', 'push_failed', 'cancelled'];
+    }
+
+    // Entity Validators
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['userId', 'name', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'name', 'email', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPantryItem(data, itemId) {
+      return data.keys().hasAll([
+          'itemId',
+          'userId',
+          'productName',
+          'category',
+          'quantity',
+          'unit',
+          'purchaseDate',
+          'expiryDate',
+          'expiryType',
+          'storageLocation',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'itemId',
+          'userId',
+          'productName',
+          'productImage',
+          'category',
+          'quantity',
+          'unit',
+          'purchaseDate',
+          'expiryDate',
+          'expiryType',
+          'storageLocation',
+          'price',
+          'unitPrice',
+          'discount',
+          'freshnessStatus',
+          'status',
+          'receiptId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.itemId)
+        && data.itemId == itemId
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.productName is string && data.productName.size() >= 2 && data.productName.size() <= 80
+        && (!('productImage' in data) || (data.productImage is string && data.productImage.size() <= 500))
+        && isValidCategory(data.category)
+        && data.quantity is number && data.quantity > 0 && data.quantity <= 100000
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 24
+        && isValidIsoDate(data.purchaseDate)
+        && (data.expiryDate == null || isValidIsoDate(data.expiryDate))
+        && isValidExpiryType(data.expiryType)
+        && isValidStorageLocation(data.storageLocation)
+        && (!('price' in data) || (data.price is number && data.price >= 0 && data.price <= 100000))
+        && (!('unitPrice' in data) || (data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 100000))
+        && (!('discount' in data) || (data.discount is number && data.discount >= 0 && data.discount <= 100000))
+        && (!('freshnessStatus' in data) || isValidFreshnessStatus(data.freshnessStatus))
+        && isValidProductStatus(data.status)
+        && (!('receiptId' in data) || isValidId(data.receiptId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReceipt(data, receiptId) {
+      return data.keys().hasAll([
+          'receiptId',
+          'userId',
+          'storeName',
+          'billNumber',
+          'purchaseDate',
+          'products',
+          'totalAmount',
+          'importStatus',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'receiptId',
+          'userId',
+          'storeName',
+          'billNumber',
+          'purchaseDate',
+          'currency',
+          'subtotal',
+          'discountTotal',
+          'products',
+          'totalAmount',
+          'importStatus',
+          'createdAt'
+        ])
+        && isValidId(data.receiptId)
+        && data.receiptId == receiptId
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 100
+        && data.billNumber is string && data.billNumber.size() >= 1 && data.billNumber.size() <= 64
+        && isValidIsoDate(data.purchaseDate)
+        && (!('currency' in data) || (data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 12))
+        && (!('subtotal' in data) || (data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 1000000))
+        && (!('discountTotal' in data) || (data.discountTotal is number && data.discountTotal >= 0 && data.discountTotal <= 1000000))
+        && data.products is list && data.products.size() >= 1 && data.products.size() <= 100
+        && data.products[0] is map
+        && data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 1000000
+        && data.importStatus in ['imported', 'pending']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data, notificationId) {
+      return data.keys().hasAll([
+          'notificationId',
+          'userId',
+          'itemId',
+          'productName',
+          'message',
+          'scheduledDate',
+          'notificationType',
+          'isRead',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'notificationId',
+          'userId',
+          'itemId',
+          'productName',
+          'message',
+          'scheduledDate',
+          'notificationType',
+          'isRead',
+          'alarmTime',
+          'snoozedUntil',
+          'createdAt'
+        ])
+        && isValidId(data.notificationId)
+        && data.notificationId == notificationId
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.itemId)
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 80
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 280
+        && isValidIsoDate(data.scheduledDate)
+        && isValidNotificationType(data.notificationType)
+        && data.isRead is bool
+        && (!('alarmTime' in data) || isValidAlarmTime(data.alarmTime))
+        && (!('snoozedUntil' in data) || (data.snoozedUntil is string && data.snoozedUntil.size() <= 32))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'reminderPreferences',
+          'notificationEnabled',
+          'defaultStorageLocation',
+          'currencySymbol',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'reminderPreferences',
+          'notificationEnabled',
+          'defaultStorageLocation',
+          'currencySymbol',
+          'alarmTime',
+          'alarmSoundEnabled',
+          'remindMissingExpiry',
+          'timezoneOffsetMinutes',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.reminderPreferences is map
+        && data.reminderPreferences.keys().hasAll([
+          'sevenDaysBefore',
+          'threeDaysBefore',
+          'oneDayBefore',
+          'onExpiryDate'
+        ])
+        && data.reminderPreferences.keys().hasOnly([
+          'sevenDaysBefore',
+          'threeDaysBefore',
+          'oneDayBefore',
+          'onExpiryDate'
+        ])
+        && data.reminderPreferences.sevenDaysBefore is bool
+        && data.reminderPreferences.threeDaysBefore is bool
+        && data.reminderPreferences.oneDayBefore is bool
+        && data.reminderPreferences.onExpiryDate is bool
+        && data.notificationEnabled is bool
+        && isValidStorageLocation(data.defaultStorageLocation)
+        && data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 4
+        && (!('alarmTime' in data) || isValidAlarmTime(data.alarmTime))
+        && (!('alarmSoundEnabled' in data) || data.alarmSoundEnabled is bool)
+        && (!('remindMissingExpiry' in data) || data.remindMissingExpiry is bool)
+        && (!('timezoneOffsetMinutes' in data) || (data.timezoneOffsetMinutes is number && data.timezoneOffsetMinutes >= -840 && data.timezoneOffsetMinutes <= 840))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserFcmToken(data, userId) {
+      return data.keys().hasAll(['userId', 'tokens', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'tokens', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.tokens is list && data.tokens.size() >= 1 && data.tokens.size() <= 10
+        && data.tokens[0] is string && data.tokens[0].size() <= 512
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReminderSchedule(data, scheduleId) {
+      return data.keys().hasAll([
+          'scheduleId',
+          'userId',
+          'itemId',
+          'productName',
+          'expiryDate',
+          'milestoneType',
+          'scheduledDate',
+          'alarmTime',
+          'status',
+          'deliveryStatus',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'scheduleId',
+          'userId',
+          'itemId',
+          'productName',
+          'expiryDate',
+          'milestoneType',
+          'scheduledDate',
+          'alarmTime',
+          'status',
+          'deliveryStatus',
+          'notificationId',
+          'snoozedUntil',
+          'deliveredAt',
+          'cancelledAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.scheduleId)
+        && data.scheduleId == scheduleId
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.itemId)
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 80
+        && (data.expiryDate == null || isValidIsoDate(data.expiryDate))
+        && isValidNotificationType(data.milestoneType)
+        && isValidIsoDate(data.scheduledDate)
+        && isValidAlarmTime(data.alarmTime)
+        && isValidScheduleStatus(data.status)
+        && isValidDeliveryStatus(data.deliveryStatus)
+        && (!('notificationId' in data) || data.notificationId == null || isValidId(data.notificationId))
+        && (!('snoozedUntil' in data) || data.snoozedUntil == null || (data.snoozedUntil is string && data.snoozedUntil.size() <= 32))
+        && (!('deliveredAt' in data) || data.deliveredAt == null || data.deliveredAt is timestamp)
+        && (!('cancelledAt' in data) || data.cancelledAt == null || data.cancelledAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. USERS (PII isolated strictly to owner, no list)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])
+        && incoming().userId == existing().userId
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 2. PANTRY_ITEMS
+    match /pantry_items/{itemId} {
+      allow get: if isValidId(itemId) && isOwner(existing().userId);
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(itemId)
+        && isSignedIn()
+        && isValidPantryItem(incoming(), itemId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId)
+        && isOwner(existing().userId)
+        && isValidPantryItem(incoming(), itemId)
+        && incoming().userId == existing().userId
+        && incoming().itemId == existing().itemId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'productName',
+            'productImage',
+            'category',
+            'quantity',
+            'unit',
+            'purchaseDate',
+            'expiryDate',
+            'expiryType',
+            'storageLocation',
+            'price',
+            'unitPrice',
+            'discount',
+            'freshnessStatus',
+            'status',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(itemId) && isOwner(existing().userId);
+    }
+
+    // 3. RECEIPTS (Immutable once imported)
+    match /receipts/{receiptId} {
+      allow get: if isValidId(receiptId) && isOwner(existing().userId);
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(receiptId)
+        && isSignedIn()
+        && isValidReceipt(incoming(), receiptId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(receiptId) && isOwner(existing().userId);
+    }
+
+    // 4. NOTIFICATIONS
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isOwner(existing().userId);
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(notificationId)
+        && isSignedIn()
+        && isValidNotification(incoming(), notificationId)
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId)
+        && isOwner(existing().userId)
+        && isValidNotification(incoming(), notificationId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'snoozedUntil'])
+        && incoming().userId == existing().userId
+        && incoming().notificationId == existing().notificationId
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(notificationId) && isOwner(existing().userId);
+    }
+
+    // 5. USER_SETTINGS
+    match /user_settings/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserSettings(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserSettings(incoming(), userId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'reminderPreferences',
+          'notificationEnabled',
+          'defaultStorageLocation',
+          'currencySymbol',
+          'alarmTime',
+          'alarmSoundEnabled',
+          'remindMissingExpiry',
+          'timezoneOffsetMinutes',
+          'updatedAt'
+        ])
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 6. USER_FCM_TOKENS
+    match /user_fcm_tokens/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserFcmToken(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserFcmToken(incoming(), userId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['tokens', 'updatedAt'])
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // 7. REMINDER_SCHEDULES (Automated per-item reminder schedule & delivery audit)
+    match /reminder_schedules/{scheduleId} {
+      allow get: if isValidId(scheduleId) && isOwner(existing().userId);
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(scheduleId)
+        && isSignedIn()
+        && isValidReminderSchedule(incoming(), scheduleId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(scheduleId)
+        && isOwner(existing().userId)
+        && isValidReminderSchedule(incoming(), scheduleId)
+        && incoming().userId == existing().userId
+        && incoming().scheduleId == existing().scheduleId
+        && incoming().itemId == existing().itemId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'productName',
+          'expiryDate',
+          'milestoneType',
+          'scheduledDate',
+          'alarmTime',
+          'status',
+          'deliveryStatus',
+          'notificationId',
+          'snoozedUntil',
+          'deliveredAt',
+          'cancelledAt',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(scheduleId) && isOwner(existing().userId);
+    }
+  }
+}
